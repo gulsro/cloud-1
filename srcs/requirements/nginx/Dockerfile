@@ -4,6 +4,7 @@ RUN	apt update -y && apt upgrade -y && \
 	apt-get install -y \
 		nginx \
        		openssl && \
+	rm -f /etc/nginx/sites-enabled/default && \
 	mkdir -p /var/www/wordpress && \
 	mkdir -p /run/nginx && \
 	mkdir -p /etc/nginx/ssl && chmod 700 /etc/nginx/ssl && \

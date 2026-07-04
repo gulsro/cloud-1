@@ -20,6 +20,7 @@ services:
       - ./.env
     ports:
       - "443:443"
+      - "80:80"
     depends_on:
       - wordpress
     restart: always
@@ -36,9 +37,23 @@ services:
     restart: always
     hostname: wordpress
     depends_on:
-      - mariadb 
+      - mariadb
     volumes:
      - wp_data:/var/www/wordpress/
+    networks:
+      - inception
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: phpmyadmin
+    env_file:
+      - ./.env
+    environment:
+      - PMA_HOST=${DB_HOST}
+      - PMA_ABSOLUTE_URI=${WP_SITEURL}/phpmyadmin/
+    depends_on:
+      - mariadb
+    restart: always
     networks:
       - inception
 
