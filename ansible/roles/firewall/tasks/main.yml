@@ -1,11 +1,43 @@
 ---
-# firewall role: ufw allowing only 22/80/443
-# TODO:
-#   - install ufw
-#   - default: deny incoming, allow outgoing
-#   - allow 22/tcp, 80/tcp, 443/tcp
-#   - enable ufw (allow 22 BEFORE enabling to avoid lockout)
 
-- name: Placeholder - firewall role not implemented yet
-  ansible.builtin.debug:
-    msg: "firewall role runs here"
+# firewall role: lock the host down to only SSH (22), HTTP (80), HTTPS (443).
+# Uses ufw (community.general.ufw). Order matters: allow SSH BEFORE enabling,
+# otherwise enabling a deny-by-default firewall would cut our own SSH session.
+# Idempotent: rules and policies converge; re-running changes nothing.
+
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Default deny all incoming traffic
+  community.general.ufw:
+    direction: incoming
+    policy: deny
+
+- name: Default allow all outgoing traffic
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Allow SSH (22)
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Allow HTTP (80)
+  community.general.ufw:
+    rule: allow
+    port: "80"
+    proto: tcp
+
+- name: Allow HTTPS (443)
+  community.general.ufw:
+    rule: allow
+    port: "443"
+    proto: tcp
+
+- name: Enable ufw
+  community.general.ufw:
+    state: enabled       # applies all rules above. ssh already allowed 

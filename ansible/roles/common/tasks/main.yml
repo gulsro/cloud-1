@@ -1,4 +1,7 @@
 ---
+
+# reference for modules: https://docs.ansible.com/projects/ansible/latest/collections/index_module.html
+
 # common role: prepare the base system before Docker/app roles run.
 # Runs first in site.yml. Everything here is idempotent.
 
