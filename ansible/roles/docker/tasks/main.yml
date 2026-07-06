@@ -1,0 +1,52 @@
+---
+# docker role: install Docker Engine + Compose plugin from Docker's official repo,
+# and enable it so containers come back automatically after a reboot.
+
+#installation from https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository
+# because apt install docker.io is not the latest version and does not include the compose plugin.
+
+# Idempotent: re-running changes nothing once Docker is installed and running.
+
+- name: Create keyrings directory for apt
+  ansible.builtin.file: # .file manages files and directories
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Add Docker's official GPG key #GPG key is for verifying the authenticity of packages downloaded from a repository
+  ansible.builtin.get_url: #downloads files from the web to the local filesystem (above)
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Add Docker apt repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ ansible_architecture | replace('x86_64', 'amd64') | replace('aarch64', 'arm64') }}
+      signed-by=/etc/apt/keyrings/docker.asc]
+      https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable
+    filename: docker
+    state: present
+
+- name: Install Docker Engine and Compose plugin
+  ansible.builtin.apt:
+    name:
+      - docker-ce               # docker engine (daemon)
+      - docker-ce-cli           # for docker command
+      - containerd.io           # container runtime
+      - docker-buildx-plugin    # 'docker build' backend
+      - docker-compose-plugin   # 'docker compose' command
+    state: present
+    update_cache: true
+
+- name: Ensure Docker is started and enabled on boot
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true  # survives reboots.enabled on boot
+
+- name: Add remote user to the docker group
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    groups: docker
+    append: true                # so 'docker' works without sudo for this user

@@ -1,0 +1,19 @@
+---
+# common role: prepare the base system before Docker/app roles run.
+# Runs first in site.yml. Everything here is idempotent.
+
+- name: Update apt cache
+  ansible.builtin.apt: #module, remember "ansible-playbook -m ansible.builtin.apt -a "update_cache=yes" localhost"
+    update_cache: true
+    cache_valid_time: 3600   # skip refresh if cache is < 1h old (idempotency/speed)
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates   # trusted CA certs (needed to add Docker's HTTPS apt repo)
+      - curl              # used to fetch Docker's GPG key
+      - gnupg             # to de-armor / manage the Docker repo key
+      - lsb-release       # provides the Ubuntu codename for the Docker repo URL
+      - acl               # lets Ansible 'become' an unprivileged user cleanly
+    state: present #this one triggers installation if not already installed
+                    # to delete -> state: absent

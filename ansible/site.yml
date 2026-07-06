@@ -1,0 +1,12 @@
+---
+# Inception cloud deployment - main playbook
+# Run: ansible-playbook site.yml --ask-vault-pass
+
+- name: Deploy WordPress stack
+  hosts: web
+  become: true
+  roles:
+    - common     # base packages, apt update
+    - docker     # Docker Engine + compose plugin, enabled on boot
+    - firewall   # ufw: only 22/80/443 allowed
+    - app        # copy srcs, render .env, docker compose up

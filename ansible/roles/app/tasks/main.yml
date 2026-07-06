@@ -1,0 +1,11 @@
+---
+# app role: ship the stack and start it
+# TODO:
+#   - create data dirs ({{ data_dir }}/mariadb_data, {{ data_dir }}/wordpress_data)
+#   - copy srcs/ to {{ app_src_dir }}
+#   - render .env from env.j2 (uses vault secrets)
+#   - docker compose up -d --build (community.docker.docker_compose_v2)
+
+- name: Placeholder - app role not implemented yet
+  ansible.builtin.debug:
+    msg: "app role runs here"

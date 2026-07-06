@@ -1,0 +1,11 @@
+---
+# firewall role: ufw allowing only 22/80/443
+# TODO:
+#   - install ufw
+#   - default: deny incoming, allow outgoing
+#   - allow 22/tcp, 80/tcp, 443/tcp
+#   - enable ufw (allow 22 BEFORE enabling to avoid lockout)
+
+- name: Placeholder - firewall role not implemented yet
+  ansible.builtin.debug:
+    msg: "firewall role runs here"

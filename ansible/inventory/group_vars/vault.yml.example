@@ -1,0 +1,8 @@
+# TEMPLATE - copy to vault.yml and fill in real passwords:
+#   cp vault.yml.example vault.yml
+# vault.yml is gitignored (never pushed). This .example is the committed reference.
+
+vault_db_password: your_db_password
+vault_mysql_root_password: your_mysql_root_password
+vault_wp_admin_password: your_wp_admin_password
+vault_wp_user_password: your_wp_user_password
