@@ -1,0 +1,9 @@
+---
+#https://docs.ansible.com/projects/ansible/latest/collections_guide/collections_installing.html#install-multiple-collections-with-a-requirements-file
+# Ansible Galaxy collection dependencies for this project.
+# Install once with:
+#   ansible-galaxy collection install -r requirements.yml
+# Collections land in ~/.ansible/collections and persist across runs.
+collections:
+  - name: community.docker    # (for app role)
+  - name: community.general   # ufw module 
