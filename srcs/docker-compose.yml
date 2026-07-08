@@ -1,8 +1,9 @@
-version: "3.8"
+# Official-image stack (cloud-1). No custom Dockerfiles: every service uses a
+# published image and is configured through env vars + mounted config only.
 
 services:
   mariadb:
-    build: ./requirements/mariadb
+    image: mariadb:10.11
     container_name: mariadb
     env_file:
       - ./.env
@@ -11,37 +12,95 @@ services:
       - inception
     volumes:
       - db_data:/var/lib/mysql
-
-  nginx:
-    # It searchs Dockerfile automatically
-    build: ./requirements/nginx
-    container_name: nginx
-    env_file:
-      - ./.env
-    ports:
-      - "443:443"
-      - "80:80"
-    depends_on:
-      - wordpress
-    restart: always
-    networks:
-      - inception
-    volumes:
-      - wp_data:/var/www/wordpress/
+    healthcheck:
+      # ships with the official image; reports healthy once the server accepts connections
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   wordpress:
-    build: ./requirements/wordpress
+    # copies WP files to /var/www/html and runs php-fpm, which nginx proxies to
+    # this one generates wp-config.php
+    image: wordpress:php8.2-fpm
     container_name: wordpress
     env_file:
       - ./.env
-    restart: always
-    hostname: wordpress
     depends_on:
-      - mariadb
-    volumes:
-     - wp_data:/var/www/wordpress/
+      mariadb:
+        condition: service_healthy
+    restart: always
     networks:
       - inception
+    volumes:
+      - wp_data:/var/www/html
+
+  wordpress-cli:
+    # one-shot container: waits for files + DB, then runs the WordPress install
+    # otherwise without this we see wordpress installation page
+    image: wordpress:cli-php8.2
+    container_name: wordpress-cli
+    user: "33:33"                 # www-data in the fpm image, matches wp_data ownership
+    env_file:
+      - ./.env
+    environment:
+      HOME: /tmp                  # wp-cli needs a writable HOME for its cache
+    depends_on:
+      wordpress:
+        condition: service_started
+      mariadb:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        until [ -f /var/www/html/wp-config.php ] && [ -f /var/www/html/wp-settings.php ]; do echo "waiting for wordpress files..."; sleep 3; done;
+        wp --path=/var/www/html core is-installed > /dev/null 2>&1 ||
+        wp --path=/var/www/html core install --url="$$WP_SITEURL" --title="Inception" --admin_user="$$WP_MAIN_USER" --admin_password="$$WP_MAIN_PASSWORD" --admin_email="$$WP_MAIN_EMAIL" --skip-email;
+        wp --path=/var/www/html user get "$$WP_USER" > /dev/null 2>&1 ||
+        wp --path=/var/www/html user create "$$WP_USER" "$$WP_EMAIL" --user_pass="$$WP_PASSWORD"
+    restart: "no" # one-shot container
+    networks:
+      - inception
+    volumes:
+      - wp_data:/var/www/html
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nginx
+    depends_on:
+      nginx-certs:
+        condition: service_completed_successfully
+      wordpress:
+        condition: service_started
+    ports:
+      - "443:443"
+      - "80:80"
+    restart: always
+    networks:
+      - inception
+    volumes:
+      - ./requirements/nginx/conf/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ssl_data:/etc/nginx/ssl:ro
+      - wp_data:/var/www/html
+
+  nginx-certs:
+    # one-shot: generate a self-signed cert into the shared ssl_data volume once
+    image: alpine/openssl:latest
+    container_name: nginx-certs
+    env_file:
+      - ./.env
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        test -f /ssl/self_signed.crt ||
+        openssl req -x509 -nodes -newkey rsa:2048
+        -keyout /ssl/self_signed.key
+        -out /ssl/self_signed.crt
+        -days 365
+        -subj "/CN=$${DOMAIN_NAME}"
+    volumes:
+      - ssl_data:/ssl
+    restart: "no" # becaise one-shot container, again
 
   phpmyadmin:
     image: phpmyadmin:latest
@@ -49,10 +108,11 @@ services:
     env_file:
       - ./.env
     environment:
-      - PMA_HOST=${DB_HOST}
-      - PMA_ABSOLUTE_URI=${WP_SITEURL}/phpmyadmin/
+      PMA_HOST: mariadb
+      PMA_ABSOLUTE_URI: ${WP_SITEURL}/phpmyadmin/
     depends_on:
-      - mariadb
+      mariadb:
+        condition: service_healthy
     restart: always
     networks:
       - inception
@@ -71,3 +131,4 @@ volumes:
       type: none
       o: bind
       device: "${HOME}/data/mariadb_data"
+  ssl_data:

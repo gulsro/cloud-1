@@ -1,11 +1,40 @@
 ---
-# app role: ship the stack and start it
-# TODO:
-#   - create data dirs ({{ data_dir }}/mariadb_data, {{ data_dir }}/wordpress_data)
-#   - copy srcs/ to {{ app_src_dir }}
-#   - render .env from env.j2 (uses vault secrets)
-#   - docker compose up -d --build (community.docker.docker_compose_v2)
+# app role: ship the stack and start it.
+# Order matters: dirs -> copy srcs -> render .env -> compose up.
+# Idempotent: re-running only rebuilds/recreates what actually changed.
 
-- name: Placeholder - app role not implemented yet
-  ansible.builtin.debug:
-    msg: "app role runs here"
+- name: Create host data directories for bind mounts
+  ansible.builtin.file: # .file manages files and directories
+    path: "{{ data_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ ansible_user }}"   # must match ${HOME}/data owner used by compose
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  loop: #instead of defining a block for each dir (one for mariadb one for wordpress), we can loop over a list of dir names
+    - mariadb_data
+    - wordpress_data
+
+- name: Copy application source files to the target host
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../srcs/"   # srcs/ lives at repo root, not in the role
+    dest: "{{ app_src_dir }}/"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+    remote_src: false                    # source is on the control node
+
+- name: Render .env from template (uses vault secrets)
+  ansible.builtin.template: #https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/template_module.html#examples
+    src: env.j2
+    dest: "{{ app_src_dir }}/.env"       # overwrites any .env copied from srcs/
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"                         # contains secrets: keep it locked down
+
+- name: Pull images and start the stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_src_dir }}"
+    state: present                       # == docker compose up -d
+    pull: missing                        # only pull images that aren't present (idempotent)
+  environment:
+    HOME: "/home/{{ ansible_user }}"     # so compose's ${HOME}/data bind paths resolve
