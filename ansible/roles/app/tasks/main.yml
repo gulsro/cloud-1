@@ -7,9 +7,8 @@
   ansible.builtin.file: # .file manages files and directories
     path: "{{ data_dir }}/{{ item }}"
     state: directory
-    owner: "{{ ansible_user }}"   # must match ${HOME}/data owner used by compose
-    group: "{{ ansible_user }}"
-    mode: "0755"
+    # No owner/group/mode: the containers (mariadb -> mysql, wordpress -> www-data)
+    # chown their own data dirs on start. Managing ownership here fights them -> churn.
   loop: #instead of defining a block for each dir (one for mariadb one for wordpress), we can loop over a list of dir names
     - mariadb_data
     - wordpress_data
