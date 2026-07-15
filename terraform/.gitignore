@@ -1,0 +1,6 @@
+# NEVER commit Terraform state: it can contain secrets and is machine-specific.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars        # may hold secrets; commit only *.tfvars.example
