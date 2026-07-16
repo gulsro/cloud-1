@@ -71,20 +71,23 @@ resource "aws_security_group" "cloud1" {
   }
 }
 
-# --- The EC2 instance itself ---
+# --- The EC2 instance(s) ---
+# count = var.instance_count -> 1 makes one server, 2 makes two (parallel deploy requirement)
 resource "aws_instance" "cloud1" {
+  count                  = var.instance_count
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = var.instance_type
   key_name               = aws_key_pair.deployer.key_name
   vpc_security_group_ids = [aws_security_group.cloud1.id]
 
   tags = {
-    Name = "cloud1"
+    Name = "cloud1-${count.index}" # cloud1-0, cloud1-1, ...
   }
 }
 
-# --- Elastic IP: a stable public IP that survives stop/start ---
+# --- Elastic IP per instance: stable public IP that survives stop/start ---
 resource "aws_eip" "cloud1" {
-  instance = aws_instance.cloud1.id
+  count    = var.instance_count
+  instance = aws_instance.cloud1[count.index].id
   domain   = "vpc"
 }

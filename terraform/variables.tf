@@ -29,3 +29,9 @@ variable "ssh_cidr" {
   type        = string
   default     = "0.0.0.0/0" #change this later TODO
 }
+
+variable "instance_count" {
+  description = "How many identical servers (1 = single, 2 = parallel deploy). Set via -var-file."
+  type        = number
+  default     = 1
+}
