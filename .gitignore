@@ -1,3 +1,9 @@
 srcs/.env
 docs/
 .venv
+
+# Terraform safety net: catches stray state/provider files created outside
+# terraform/ (e.g. running a terraform command from the wrong directory).
+*.tfstate
+*.tfstate.*
+.terraform/
